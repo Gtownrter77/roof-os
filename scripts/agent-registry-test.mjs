@@ -32,6 +32,16 @@ assert.deepEqual(
   { ready: true, reason: 'healthy' },
 )
 assert.deepEqual(
+  evaluateAgentReadiness(quality, { status: 'healthy', last_seen_at: '2026-11-02T19:00:00.000Z' }, now),
+  { ready: true, reason: 'healthy' },
+  'daily worker should remain ready within the 26-hour heartbeat window',
+)
+assert.deepEqual(
+  evaluateAgentReadiness(quality, { status: 'healthy', last_seen_at: '2026-11-02T17:00:00.000Z' }, now),
+  { ready: false, reason: 'heartbeat_stale' },
+  'daily worker should become stale beyond the 26-hour heartbeat window',
+)
+assert.deepEqual(
   evaluateAgentReadiness(quality, { status: 'stopped', last_seen_at: now }, now, 5 * 60 * 1000),
   { ready: false, reason: 'worker_stopped' },
 )

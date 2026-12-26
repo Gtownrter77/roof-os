@@ -20,7 +20,7 @@ const setup = defaultBaileyAgentSetup()
 const now = '2026-11-15T12:00:00.000Z'
 const evidence = describeBaileyAgentReadiness(setup, 'draft', {
   scheduler: { status: 'healthy', last_seen_at: '2026-11-15T11:59:00.000Z' },
-  intake_router: { status: 'healthy', last_seen_at: '2026-11-15T10:00:00.000Z' },
+  intake_router: { status: 'healthy', last_seen_at: '2026-11-14T08:00:00.000Z' },
   inspection_quality: { status: 'stopped', last_seen_at: now },
 }, now)
 

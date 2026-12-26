@@ -54,7 +54,8 @@ export async function GET() {
     if (workerResult.error) {
       workerHealth = { status: 'unknown', configured: 0, stale: 0, queryError: true }
     } else if (workerResult.data?.length) {
-      const cutoff = Date.now() - 15 * 60 * 1000
+      // /api/cron/daily is scheduled once per day; allow one interval plus two hours of delay.
+      const cutoff = Date.now() - 26 * 60 * 60 * 1000
       const stale = workerResult.data.filter((worker) => worker.status !== 'healthy' || new Date(worker.last_seen_at).getTime() < cutoff).length
       workerHealth = { status: stale ? 'degraded' : 'healthy', configured: workerResult.data.length, stale, queryError: false }
     }
@@ -68,6 +69,9 @@ export async function GET() {
   const api: ServiceStatus = 'online'
   const services = { database, api, weather, storage }
   const operational = Object.values(services).every((value) => value === 'online')
+    && workerHealth.status === 'healthy'
+    && workerHealth.configured > 0
+    && workerHealth.stale === 0
 
   // Report effective provider selection without exposing internal hosts or secrets.
   const ai = {
