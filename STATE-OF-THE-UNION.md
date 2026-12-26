@@ -1,4 +1,16 @@
-## 2026-11-11 current state
+## Current evidence snapshot — 2026-12-26 UTC
+
+**Repository source base reviewed:** `5253ad80bcceda971993e7d7e5de29afe2a6d26a`. Local remediation changes are uncommitted and not present on GitHub `main` or the live deployment.
+
+**Local verification:** typecheck, production build, production dependency audit (`--omit=dev`), and the official `test:all` gate passed. The latter ran 192 registered test gates plus four build/release checks. Runtime smoke and real two-workspace isolation remain unverified because their environment prerequisites were not configured.
+
+**Live evidence:** the site was reachable. The 2026-12-26 04:15 UTC `/api/status` response reported two configured workers, both stale; text AI selected default loopback Ollama; vision was not configured. This status and public route reachability do not prove authenticated product workflows. The deployed Git SHA, worker recovery, live AI inference, provider execution, and authenticated CRUD remain unverified.
+
+**Boundary:** no production database, worker, provider secret, Vercel setting, or deployment was changed in this local remediation pass. Commercial status has not been rechecked; do not treat dated sales statements below as current facts.
+
+---
+
+## Historical snapshot — 2026-11-11 (not current evidence)
 
 **Commercial stage:** pre-sales. ROOF/OS has sold **zero copies** and has **zero paid customers**. One prospective evaluator is considering a proof of concept (POC); this is not a sale or a confirmed production deployment. Do not report invented sales, subscriptions, revenue, or customer counts.
 

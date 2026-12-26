@@ -1,11 +1,14 @@
-# Current repository audit — 2026-11-18
+# ROOF/OS — current evidence snapshot (2026-12-26 UTC)
 
-**Current GitHub main (verified 2026-11-22):** `764976f209f9c4167b4df3a862712bd335a844a4` — exact-head CI [run `44984769341`](https://github.com/Gtownrter77/roof-os/actions/runs/44984769341) passed all five required jobs. Field code `9979295` PR #485; Metro parent `7008e22` PR #483. The local `weak-links` work-package branch is not part of this baseline until pushed.
-**Current source migration head:** `114_jarvis_adjuster.sql` (112 migration files total); see `supabase/migrations/` for the ordered ledger
-**APK:** GitHub Release [field-apk-main-9979295](https://github.com/Gtownrter77/roof-os/releases/tag/field-apk-main-9979295) from [run 44406863550](https://github.com/Gtownrter77/roof-os/actions/runs/44406863550), version code `43`, SHA-256 `6d31895824bf36b1c04245b314dedd7cfd2a1ae14122a79f5d672ff1fc782b61`. Direct APK: https://github.com/Gtownrter77/roof-os/releases/download/field-apk-main-9979295/roof-os-field-preview.apk. Prior Metro artifact is run `44404219619` from `7008e22`, version code `42`.
-**Current audit boundary:** source, CI, and APK-artifact evidence only; production schema parity, deployed SHA, provider execution, physical-device behavior, live two-workspace isolation, and backup/restore remain unverified.
+**Source base reviewed:** `5253ad80bcceda971993e7d7e5de29afe2a6d26a` (`main` matched GitHub when checked). The remediation described here exists only as local, uncommitted work in the audit checkout; it has not been pushed or deployed.
 
-The dated checkpoints below are historical snapshots and must not be treated as current-main evidence. Current source includes later ContractorOS migrations through `104`, the Phase 0 dossier/register, and the field APK artifact handoff. Legacy local migration prefix collisions at `021`–`023` are documented historical facts; do not rename or replay them. New migrations must use the protected repository/target-ledger workflow.
+**Checked-in migration ledger:** head `114_jarvis_adjuster.sql`; 112 migration files (`.sql`) in this checkout. This is repository inventory, not proof that production schema is at the same head.
+
+**Local verification:** `npm run typecheck`, `npm run build`, `npm audit --omit=dev --audit-level=moderate`, and `npm run test:all` passed. The full gate reported 192 registered tests plus four build/release checks. `test:runtime-smoke` and `test:two-workspace-isolation` remain outside that run because they require a local server and a configured non-production Supabase project, respectively.
+
+**Production boundary:** the live site was reachable. The 2026-12-26 04:15 UTC health response reported 2 configured workers, both stale; text AI selected the default loopback Ollama provider, and vision was unconfigured. A deployment SHA and authenticated production journeys were not verified. These local fixes do not change that live deployment until an approved release is made.
+
+The older checkpoint and APK details below are historical artifacts, not evidence of the current deployment, current `main`, or a currently verified phone release. Historical migration notes remain useful only for their explicitly dated scope.
 
 ## Vercel Hobby limits
 
@@ -73,7 +76,9 @@ It is built for a small roofing company first. Not a call center. Not a fake Xac
 - Paid add-ons stay off until the owner says **go**.
 - Twilio is a paid add-on for the AI receptionist only.
 
-## What works today
+## Implemented workflows (not proof of production end-to-end behavior)
+
+The items below describe implemented flows, not verified success against the current production environment. Authentication, provider delivery, and authenticated CRUD were not exercised during the 2026-12-26 audit.
 
 - Sign in with a password, email link, or 6-digit email code
 - Recover a forgotten password directly from the login screen with **Forgot password?**
@@ -81,7 +86,7 @@ It is built for a small roofing company first. Not a call center. Not a fake Xac
 - Take photos that attach to that inspection
 - Draft an inspection report that still needs your review
 - Save labor rates and local tax in your price book
-- Live Home Depot and Lowe's retailer reference pricing, refreshed weekly by default or on demand; you approve before anything hits an estimate
+- Home Depot and Lowe's retailer reference-price connectors and refresh controls are implemented, but live retrieval was not verified in the 2026-12-26 audit. These are not licensed carrier/Xactimate rates or bids.
 
 ### Sign-in and password recovery
 

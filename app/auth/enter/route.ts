@@ -6,12 +6,18 @@ import { getSupabaseEnv } from '../../../lib/supabase/env'
 
 const SKIP_ENTER_COOKIE = 'roof_os_skip_enter'
 
-export async function GET(request: NextRequest) {
+export async function POST(request: NextRequest) {
   const url = request.nextUrl
-  const next = safeNextPath(url.searchParams.get('next'), url.origin)
-  const destination = new URL(next, url.origin)
+  let body: unknown = null
+  try {
+    body = await request.json()
+  } catch {
+    body = null
+  }
+  const payload = body && typeof body === 'object' ? body as { key?: unknown; next?: unknown } : {}
+  const next = safeNextPath(typeof payload.next === 'string' ? payload.next : null, url.origin)
 
-  let response = NextResponse.redirect(destination)
+  let response = NextResponse.redirect(new URL(next, url.origin), 303)
   response.headers.set('Cache-Control', 'no-store, max-age=0')
 
   const { url: supabaseUrl, anonKey } = getSupabaseEnv()
@@ -34,16 +40,14 @@ export async function GET(request: NextRequest) {
     return response
   }
 
-  const providedKey =
-    url.searchParams.get('key')
-    || request.headers.get('x-roof-os-enter')
+  const providedKey = typeof payload.key === 'string' ? payload.key : null
 
   const gate = assertOwnerEnterAuthorized({ providedKey })
   if (gate.ok === false) {
     const login = new URL('/auth/login', url.origin)
     login.searchParams.set('next', next)
     login.searchParams.set('enter_error', gate.reason)
-    response = NextResponse.redirect(login)
+    response = NextResponse.redirect(login, 303)
     response.headers.set('Cache-Control', 'no-store, max-age=0')
     response.cookies.set(SKIP_ENTER_COOKIE, '1', {
       path: '/',
@@ -60,7 +64,7 @@ export async function GET(request: NextRequest) {
     const login = new URL('/auth/login', url.origin)
     login.searchParams.set('next', next)
     login.searchParams.set('enter_error', result.reason)
-    response = NextResponse.redirect(login)
+    response = NextResponse.redirect(login, 303)
     response.headers.set('Cache-Control', 'no-store, max-age=0')
     response.cookies.set(SKIP_ENTER_COOKIE, '1', {
       path: '/',

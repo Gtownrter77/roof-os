@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { resolve, dirname } from 'node:path'
+import vm from 'node:vm'
+import ts from 'typescript'
 import { creationApprovalFields, rollbackFailure } from '../lib/estimates/creation-safety.ts'
+
+function loadEstimateModule(path) {
+  const filename = resolve(path)
+  const module = { exports: {} }
+  const nativeRequire = createRequire(filename)
+  const code = ts.transpileModule(readFileSync(filename, 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText
+  const require = (name) => {
+    if (name === './estimate-types') return { computeEstimateTotals: () => { throw new Error('unpriced path must not calculate totals') } }
+    if (name === '../ai/local-vision.mjs') return { getOllamaVisionModel: () => null }
+    if (name.startsWith('.')) return loadEstimateModule(resolve(dirname(filename), name + '.ts'))
+    return nativeRequire(name)
+  }
+  vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename })(require, module, module.exports)
+  return module.exports
+}
+
+const { generateEstimateFromMeasurements } = loadEstimateModule('lib/estimates/ai-estimate.ts')
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const USER = '55555555-5555-4555-8555-555555555555'
@@ -34,4 +57,25 @@ assert.match(route, /rollbackFailure\(/, 'POST must use the honest rollback help
 assert.match(route, /const \{ error: rollbackError \} = await supabase/, 'the compensating delete error must be captured')
 assert.match(route, /if \(status === 'approved'\)/, 'admin approval authority is still required')
 
-console.log('estimate-creation-safety-test: PASS (approved creation carries approval metadata and lock; failed rollback reports the orphan)')
+const estimateGenerator = read('../lib/estimates/ai-estimate.ts')
+assert.ok(estimateGenerator.includes('pricingAvailable: false'), 'unimplemented price-book generation must state that pricing is unavailable')
+assert.ok(estimateGenerator.includes('No price book pricing is applied'), 'generated items must explain their unpriced state')
+const previousLlamaFlag = process.env.LLAMA_AGENT_ENABLED
+try {
+  delete process.env.LLAMA_AGENT_ENABLED
+  const generated = await generateEstimateFromMeasurements({
+    roofSquares: 20, gutterLf: 120, ridgeLf: 40, hipLf: 0, valleyLf: 0,
+    pitch: '4:12', stories: 1, roofStyle: 'gable', roofMaterial: 'shingle', layers: 1,
+    hasDripEdge: true, hasIceWaterShield: true,
+  }, 'owner-price-book')
+  assert.equal(generated.pricingAvailable, false)
+  assert.ok(generated.lineItems.length > 0, 'quantity takeoff can still be generated')
+  assert.ok(generated.lineItems.every((item) => item.unit_cost === null && item.line_total === null), 'unpriced quantities never carry fabricated costs')
+  assert.deepEqual(generated.totals, { material: null, labor: null, subtotal: null, tax: null, total: null }, 'unpriced estimate has no bid totals')
+  assert.ok(generated.warnings.some((warning) => /price book/i.test(warning)), 'price-book limitation is explicit')
+} finally {
+  if (previousLlamaFlag === undefined) delete process.env.LLAMA_AGENT_ENABLED
+  else process.env.LLAMA_AGENT_ENABLED = previousLlamaFlag
+}
+
+console.log('estimate-creation-safety-test: PASS (approval metadata, honest rollback, and quantity-only estimates without fabricated prices)')

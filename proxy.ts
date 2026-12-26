@@ -90,7 +90,7 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   // Private break-glass: unauthenticated HTML goes to login (key form).
-  // Owner mint only happens at /auth/enter?key=OWNER_ENTER_SECRET — never for every visitor.
+  // Owner mint only happens after a key-bearing POST — never for every visitor.
   if (
     !user
     && !isAuthUtilityPath(pathname)

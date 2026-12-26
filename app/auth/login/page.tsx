@@ -71,16 +71,29 @@ function LoginPageContent() {
     setLoading(null)
   }
 
-  function enterOwner(event: FormEvent<HTMLFormElement>) {
+  async function enterOwner(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const trimmed = key.trim()
     if (!trimmed) return
     setLoading('enter')
-    const enter = new URL('/auth/enter', window.location.origin)
-    enter.searchParams.set('key', trimmed)
-    enter.searchParams.set('next', next)
-    router.replace(enter.pathname + enter.search)
-    router.refresh()
+    setError('')
+    try {
+      const response = await fetch('/auth/enter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ key: trimmed, next }),
+        cache: 'no-store',
+      })
+      const destination = new URL(response.url, window.location.origin)
+      if (destination.origin !== window.location.origin) throw new Error('Unexpected redirect origin')
+      setKey('')
+      router.replace(destination.pathname + destination.search + destination.hash)
+      router.refresh()
+    } catch {
+      setError('Owner unlock request failed. Please try again.')
+      setLoading(null)
+    }
   }
 
   return (
@@ -123,7 +136,7 @@ function LoginPageContent() {
         </form>
         <div className="mt-4 grid grid-cols-2 gap-3"><button type="button" onClick={() => void sendMagicLink()} disabled={Boolean(loading) || Boolean(cooldown)} className="rounded-lg border border-cyan-400/30 px-3 py-2 text-sm text-cyan-200 disabled:opacity-50">{loading === 'magic' ? 'Sending…' : cooldown ? `Try again in ${cooldown}s` : 'Email link'}</button><button type="button" onClick={() => void sendReset()} disabled={Boolean(loading) || Boolean(cooldown)} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300 disabled:opacity-50">Forgot password?</button></div>
         <button type="button" onClick={() => router.push(`/auth/signup?next=${encodeURIComponent(next)}`)} className="mt-4 w-full text-sm text-cyan-300">Create a new workspace</button>
-        <details open={showBreakGlass} className="mt-6 border-t border-white/10 pt-4" onToggle={(event) => setShowBreakGlass(event.currentTarget.open)}><summary className="cursor-pointer text-xs uppercase tracking-wide text-slate-500">ROOF/OS break-glass fallback</summary><p className="mt-2 text-xs text-slate-500">Use this only for private owner recovery. The key is sent to the server and never stored in the browser.</p><form onSubmit={enterOwner} className="mt-3 space-y-3"><label className="block text-xs text-slate-400" htmlFor="owner-enter-key">Owner enter key</label><input id="owner-enter-key" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(event) => setKey(event.target.value)} className="ops-input" placeholder="OWNER_ENTER_SECRET" /><button type="submit" disabled={loading === 'enter' || !key.trim()} className="w-full rounded-lg border border-amber-400/30 px-3 py-2 text-sm text-amber-200 disabled:opacity-50">{loading === 'enter' ? 'Entering…' : 'Enter as owner'}</button></form></details>
+        <details open={showBreakGlass} className="mt-6 border-t border-white/10 pt-4" onToggle={(event) => setShowBreakGlass(event.currentTarget.open)}><summary className="cursor-pointer text-xs uppercase tracking-wide text-slate-500">ROOF/OS break-glass fallback</summary><p className="mt-2 text-xs text-slate-500">Use this only for private owner recovery. The key is sent in a POST body, not the URL, and is not persisted by the page.</p><form onSubmit={enterOwner} className="mt-3 space-y-3"><label className="block text-xs text-slate-400" htmlFor="owner-enter-key">Owner enter key</label><input id="owner-enter-key" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(event) => setKey(event.target.value)} className="ops-input" placeholder="OWNER_ENTER_SECRET" /><button type="submit" disabled={loading === 'enter' || !key.trim()} className="w-full rounded-lg border border-amber-400/30 px-3 py-2 text-sm text-amber-200 disabled:opacity-50">{loading === 'enter' ? 'Entering…' : 'Enter as owner'}</button></form></details>
       </section>
       </div>
     </main>

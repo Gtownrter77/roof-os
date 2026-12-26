@@ -1,6 +1,3 @@
-import { EstimateLineItemInput, computeEstimateTotals, EstimateCategory } from './estimate-types'
-import { getOllamaVisionModel } from '../ai/local-vision.mjs'
-
 export type RoofMeasurement = {
   roofSquares: number
   gutterLf: number
@@ -22,7 +19,8 @@ export type AILineItemSuggestion = {
   category: 'material' | 'labor' | 'allowance' | 'fee' | 'tax'
   unit: string
   quantity: number
-  unit_cost: number
+  unit_cost: number | null
+  line_total?: number | null
   waste_factor: number
   confidence: number
   reasoning: string
@@ -30,7 +28,8 @@ export type AILineItemSuggestion = {
 
 export type AIPricingResult = {
   lineItems: AILineItemSuggestion[]
-  totals: { material: number; labor: number; subtotal: number; tax: number; total: number }
+  pricingAvailable: boolean
+  totals: { material: number | null; labor: number | null; subtotal: number | null; tax: number | null; total: number | null }
   warnings: string[]
   roofMeasurement: RoofMeasurement
 }
@@ -81,22 +80,22 @@ export async function generateEstimateFromMeasurements(
     }
   }
 
-  // 3. If price book is provided, apply pricing (placeholder for now)
-  if (priceBookId) {
-    warnings.push('Price book pricing not yet implemented - using default pricing')
-  }
+  // 3. Pricing remains unavailable until a real workspace price book is applied.
+  warnings.push(priceBookId
+    ? `No price book pricing is applied for ${priceBookId}; quantities only, no bid total.`
+    : 'No price book pricing is applied; quantities only, no bid total.')
 
-  // 4. Apply waste factors and calculate totals
+  // 4. Keep the quantity takeoff useful, but never turn placeholders into prices.
   const lineItems = enrichedItems.map(item => ({
     ...item,
-    line_total: item.quantity * item.unit_cost,
+    unit_cost: null,
+    line_total: null,
   }))
-
-  const totals = computeEstimateTotals(lineItems.map(i => ({ quantity: i.quantity, unit_cost: i.unit_cost, category: i.category })))
 
   return {
     lineItems,
-    totals: { material: 0, labor: 0, subtotal: totals.subtotal, tax: 0, total: totals.total },
+    pricingAvailable: false,
+    totals: { material: null, labor: null, subtotal: null, tax: null, total: null },
     warnings,
     roofMeasurement: measurements,
   }
@@ -113,7 +112,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'SQ',
     quantity: Math.ceil(sq * 1.1),
-    unit_cost: 95,
+    unit_cost: null,
     waste_factor: 0.1,
     confidence: 0.95,
     reasoning: 'Primary roofing material with 10% waste for cuts and starter rows',
@@ -125,7 +124,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'ROLL',
     quantity: Math.ceil(sq / 10),
-    unit_cost: 89,
+    unit_cost: null,
     waste_factor: 0.05,
     confidence: 0.9,
     reasoning: 'Synthetic underlayment at 1 roll per 10 squares with 5% waste',
@@ -137,7 +136,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'ROLL',
     quantity: Math.ceil(measurements.gutterLf / 66), // ~3 ft wide, 66 ft per roll at 2 ft up from eave
-    unit_cost: 65,
+    unit_cost: null,
     waste_factor: 0.1,
     confidence: 0.85,
     reasoning: 'Ice & water shield at eaves and valleys (2 rows)',
@@ -149,7 +148,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'EA',
     quantity: Math.ceil((measurements.gutterLf + measurements.ridgeLf + measurements.hipLf) / 10),
-    unit_cost: 3,
+    unit_cost: null,
     waste_factor: 0.05,
     confidence: 0.9,
     reasoning: 'Drip edge at all eaves, rakes, and ridges',
@@ -161,7 +160,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'BUNDLE',
     quantity: Math.ceil(measurements.gutterLf / 100),
-    unit_cost: 48,
+    unit_cost: null,
     waste_factor: 0.1,
     confidence: 0.9,
     reasoning: 'Starter course at all eaves and rakes',
@@ -173,7 +172,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'BUNDLE',
     quantity: Math.ceil((measurements.ridgeLf + measurements.hipLf) / 20),
-    unit_cost: 55,
+    unit_cost: null,
     waste_factor: 0.1,
     confidence: 0.9,
     reasoning: 'Cap shingles for all hips and ridges',
@@ -185,7 +184,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'EA',
     quantity: Math.ceil(measurements.valleyLf / 10),
-    unit_cost: 22,
+    unit_cost: null,
     waste_factor: 0.15,
     confidence: 0.85,
     reasoning: 'Valley flashing for all roof valleys',
@@ -197,7 +196,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'EA',
     quantity: Math.max(1, Math.floor(sq / 10)), // ~1 per 10 sq
-    unit_cost: 14,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.8,
     reasoning: 'Standard pipe boot flashing for roof penetrations',
@@ -209,7 +208,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'EA',
     quantity: Math.ceil(measurements.ridgeLf / 4),
-    unit_cost: 4,
+    unit_cost: null,
     waste_factor: 0.1,
     confidence: 0.75,
     reasoning: 'Ridge ventilation at all ridges',
@@ -221,7 +220,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'BOX',
     quantity: Math.ceil(sq / 2.5),
-    unit_cost: 48,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.9,
     reasoning: 'Coil nails at ~4 nails per shingle, ~7200 per box',
@@ -233,7 +232,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'GAL',
     quantity: Math.max(1, Math.ceil(sq / 15)),
-    unit_cost: 16,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.7,
     reasoning: 'Sealant for flashings and vents',
@@ -245,7 +244,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'material',
     unit: 'TUBE',
     quantity: Math.max(2, Math.ceil(sq / 5)),
-    unit_cost: 7.5,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.7,
     reasoning: 'Sealant for flashing details and pipe boots',
@@ -258,7 +257,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'labor',
     unit: 'SQ',
     quantity: sq * measurements.layers,
-    unit_cost: 55,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.95,
     reasoning: 'Tear-off labor per square per layer',
@@ -270,7 +269,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'labor',
     unit: 'SQ',
     quantity: sq,
-    unit_cost: 65,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.95,
     reasoning: 'Shingle installation labor per square',
@@ -282,7 +281,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'labor',
     unit: 'HR',
     quantity: Math.ceil((measurements.gutterLf + measurements.ridgeLf + measurements.hipLf + measurements.valleyLf) / 40),
-    unit_cost: 85,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.85,
     reasoning: 'Flashing installation labor at ~40 LF per hour',
@@ -294,7 +293,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'labor',
     unit: 'HR',
     quantity: Math.max(2, Math.ceil(sq / 8)),
-    unit_cost: 50,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.9,
     reasoning: 'Cleanup labor proportional to roof size',
@@ -307,7 +306,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'fee',
     unit: 'EA',
     quantity: Math.ceil(sq / 25), // ~25 sq per 30-yard dumpster
-    unit_cost: 450,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.9,
     reasoning: '30-yard dumpster per ~25 squares of tear-off',
@@ -320,7 +319,7 @@ function generateBaseLineItems(measurements: RoofMeasurement): AILineItemSuggest
     category: 'fee',
     unit: 'EA',
     quantity: 1,
-    unit_cost: 250,
+    unit_cost: null,
     waste_factor: 0,
     confidence: 0.9,
     reasoning: 'Standard municipal roofing permit',

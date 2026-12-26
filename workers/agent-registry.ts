@@ -54,7 +54,8 @@ export function evaluateAgentReadiness(
   registration: AgentRegistration,
   heartbeat: HeartbeatRecord | null | undefined,
   now: string | Date = new Date(),
-  freshnessMs = 5 * 60 * 1000,
+  // The production dispatcher runs daily; allow one full interval plus two hours of delay.
+  freshnessMs = 26 * 60 * 60 * 1000,
 ) {
   if (!registration.implemented) return { ready: false, reason: 'worker_not_registered' as const }
   if (!heartbeat) return { ready: false, reason: 'heartbeat_missing' as const }

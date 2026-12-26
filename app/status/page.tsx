@@ -8,6 +8,7 @@ type ServiceStatus = 'online' | 'offline' | 'unknown' | 'checking'
 type HealthPayload = {
   overall: 'operational' | 'degraded'
   services: Record<'database' | 'api' | 'weather' | 'storage', ServiceStatus>
+  workers: { status: 'healthy' | 'degraded' | 'unknown'; configured: number; stale: number; queryError: boolean }
   uptime: 'not_measured'
   checkedAt: string
   responseMs: number
@@ -95,6 +96,21 @@ export default function StatusPage() {
         </div>
 
         <div className="space-y-2">
+          {health && (
+            <div className="glass rounded-xl p-4 flex justify-between items-center">
+              <div>
+                <p className="font-medium">Background workers</p>
+                <p className="text-sm text-slate-300">
+                  {health.workers.status === 'healthy'
+                    ? `${health.workers.configured} configured; all reporting healthy`
+                    : health.workers.queryError
+                      ? 'Health could not be checked'
+                      : `${health.workers.configured} configured; ${health.workers.stale} stale or unhealthy`}
+                </p>
+              </div>
+              <div className={`w-3 h-3 rounded-full ${health.workers.status === 'healthy' ? 'bg-emerald-400/100' : health.workers.status === 'degraded' ? 'bg-red-400/100' : 'bg-amber-400/100'}`} />
+            </div>
+          )}
           {serviceRows.map((service) => (
             <div key={service.key} className="glass rounded-xl p-4 flex justify-between items-center">
               <div>

@@ -69,10 +69,12 @@ withSecret('Sixteen-Chars-Min', () => {
   assert.equal(assertOwnerEnterAuthorized({ providedKey: 'Sixteen-Chars-Min' }).ok, true)
 })
 
-// 8. Route contract: query key and header key, gate before session mint, no-store.
+// 8. Route contract: POST body only, gate before session mint, no-store.
 const route = read('../app/auth/enter/route.ts')
-assert.ok(route.includes("url.searchParams.get('key')"), 'query key is supported')
-assert.ok(route.includes("request.headers.get('x-roof-os-enter')"), 'header key is supported')
+assert.ok(!route.includes("searchParams.get('key')"), 'URL query key is rejected')
+assert.ok(route.includes('export async function POST'), 'route accepts a POST request')
+assert.ok(route.includes('await request.json()'), 'key is read from the POST body')
+assert.ok(!route.includes('export async function GET'), 'route does not accept credential-bearing GET requests')
 assert.ok(route.indexOf('assertOwnerEnterAuthorized') < route.indexOf('establishOwnerSession'), 'gate runs before session mint')
 assert.ok(route.includes('enter_error'), 'failure reason is surfaced to login')
 assert.ok(route.includes('Cache-Control\': \'no-store') || route.includes("'Cache-Control', 'no-store"), 'redirects are not cached')
@@ -92,4 +94,4 @@ const login = read('../app/auth/login/page.tsx')
 assert.ok(login.includes('enter_error'), 'login reads enter_error')
 assert.ok(login.includes('ERROR_COPY'), 'login maps failure reasons to messages')
 
-console.log('owner-break-glass-test: PASS (locked on missing/short secret, forbidden on wrong key, case-sensitive match, header+query paths, gate before mint, no user creation, fail-closed owner resolution)')
+console.log('owner-break-glass-test: PASS (locked on missing/short secret, forbidden on wrong key, case-sensitive match, POST-only secret transport, gate before mint, no user creation, fail-closed owner resolution)')
